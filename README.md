@@ -29,7 +29,7 @@ Docker builds both halves into one image and starts them together:
 
 ```
 docker build -t brain-tumor .
-docker run -p 8080:80 brain-tumor
+docker run -p 8080:8080 brain-tumor
 ```
 
 `docker/start.sh` starts the Flask service, waits for its `/health` endpoint, then serves Laravel on port 8080.
@@ -37,7 +37,7 @@ docker run -p 8080:80 brain-tumor
 ## What it does
 
 - Register and log in with Laravel session auth. The interface switches between English and Arabic with the matching RTL layout, and a dark/light toggle is kept in `localStorage`.
-- `/scan` and `/dashboard` accept a JPG or PNG up to 5 MB, store it, send it to the Python service, and save the label, the confidence and the full score vector in `prediction_histories`.
+- The scan form on `/scan` and `/dashboard` posts a JPG or PNG up to 5 MB to `/predict`, which stores it, sends it to the Python service, and saves the label, the confidence and the full score vector in `prediction_histories`.
 - The result panel shows the predicted label, its confidence and a bar per class; the same page lists that user's past predictions.
 - The model is `TumorClassifier`, two convolution layers and two linear layers, on 224x224 RGB input normalised with ImageNet mean and standard deviation. The service loads `best_model.pth` as TorchScript, and falls back to loading it as a state dict into `TumorClassifier`.
 
