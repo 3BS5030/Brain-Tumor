@@ -1,222 +1,53 @@
-<p align="center">
-  <img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 12">
-  <img src="https://img.shields.io/badge/PyTorch-2.6-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch 2.6">
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/Flask-3.1-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask 3.1">
-  <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
-  <img src="https://img.shields.io/badge/Bootstrap_5-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white" alt="Bootstrap 5">
-  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
-</p>
+# Brain Tumor MRI Classifier
 
-<p align="center">
-  <img src="https://img.shields.io/github/license/your-username/brain-tumor" alt="License">
-  <img src="https://img.shields.io/github/stars/your-username/brain-tumor?style=social" alt="Stars">
-  <img src="https://img.shields.io/github/forks/your-username/brain-tumor?style=social" alt="Forks">
-</p>
+A Laravel web app that takes an uploaded MRI scan and returns a four-class prediction (glioma, meningioma, no tumor, pituitary) with per-class confidence. Inference runs in a separate Python service: Flask plus PyTorch, calling a small CNN.
 
----
+## Why it exists
 
-<h1 align="center">Brain Tumor MRI Classification</h1>
-<p align="center">
-  <strong>AI-Powered Brain Tumor Detection from MRI Scans</strong><br>
-  Upload MRI images and receive instant classification results with confidence scores.<br>
-  Built with Laravel + PyTorch, featuring bilingual support (English/Arabic) and a modern clinical-grade UI.
-</p>
+The model comes from a Kaggle training notebook; the comments in `prediction_server.py` say the class and the preprocessing are copied from it unchanged. This repo is the web app built around those weights so that a scan can be uploaded and a result read without touching Python. It is a demo project, not a diagnostic tool, and nothing here has been validated clinically.
 
----
+## How to run
 
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| **MRI Scan Upload** | Upload JPG/PNG images securely via the web interface |
-| **AI Classification** | PyTorch CNN model classifies tumors into 4 categories |
-| **Confidence Scores** | Per-class probability breakdown with visual progress bars |
-| **Prediction History** | Full history dashboard tied to authenticated users |
-| **User Authentication** | Secure registration/login with session-based auth |
-| **Bilingual UI** | Full English and Arabic support with RTL layout |
-| **Dark / Light Theme** | Toggle between themes, persisted in localStorage |
-| **Docker Ready** | One-command deploy with Docker + Railway support |
-
-### Classifiable Tumor Types
-
-| Label | Description |
-|-------|-------------|
-| Glioma | Tumor originating from glial cells |
-| Meningioma | Tumor arising from the meninges |
-| Pituitary | Pituitary gland tumor |
-| No Tumor | Healthy brain scan |
-
----
-
-## Architecture
+Prerequisites: PHP 8.2 with Composer, Node 20, Python 3 with pip.
 
 ```
-+------------------+        +--------------------------------+
-|                  |  HTTP  |                                |
-|   Laravel 12     |<------>|   Flask Inference Service      |
-|   (Web + Auth)   |        |   (PyTorch CNN Model)          |
-|                  |        |                                |
-+------------------+        +--------------------------------+
-         |                            |
-         v                            v
-   +----------+               +------------------+
-   | SQLite / |               | best_model       |
-   | Postgres |               | .pth weights     |
-   +----------+               +------------------+
-```
-
-The system uses a **two-service architecture**:
-- **Laravel** handles user authentication, file uploads, prediction history, and the web UI
-- **Flask + PyTorch** runs the deep learning inference as a dedicated microservice
-- Communication occurs over HTTP -- the Laravel app sends the image to Flask and receives predictions
-
-### Neural Network
-
-The classifier is a **Convolutional Neural Network (CNN)** built with PyTorch:
-- 2 convolutional layers (ReLU + MaxPool)
-- 2 fully connected layers
-- Input: 224x224 RGB images
-- Normalization: ImageNet mean/std
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| **Backend** | Laravel 12 (PHP 8.2) |
-| **Frontend** | Blade + Bootstrap 5 + Tailwind CSS 4 |
-| **ML Engine** | PyTorch 2.6 (CPU) |
-| **ML API** | Flask 3.1 |
-| **Database** | SQLite (dev) / PostgreSQL (prod) |
-| **Build Tool** | Vite 7 + Laravel Vite Plugin |
-| **Container** | Docker + Supervisor |
-| **Cloud** | Railway ready |
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- PHP ^8.2
-- Composer 2
-- Node.js ^20
-- Python 3.8+
-
-### Installation
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/your-username/brain-tumor.git
-cd brain-tumor
-
-# 2. Install PHP dependencies
 composer install
-
-# 3. Install Node dependencies
-npm install
-
-# 4. Environment setup
-cp .env.example .env
-php artisan key:generate
-
-# 5. Run database migrations
+npm install && npm run build
+cp .env.example .env && php artisan key:generate
 php artisan migrate
 
-# 6. Install Python dependencies
-cd app/Infrastructure/Prediction/Python
-pip install -r requirements.txt
-cd ../../../../
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r app/Infrastructure/Prediction/Python/requirements.txt
+python app/Infrastructure/Prediction/Python/prediction_server.py
 
-# 7. Start the Flask inference service
-python app/Infrastructure/Prediction/Python/prediction_server.py &
-
-# 8. Build frontend assets
-npm run build
-
-# 9. Start Laravel dev server
 php artisan serve
 ```
 
-### Docker Deploy
+Start the Python service first: Laravel posts the image to `BRAIN_TUMOR_SERVICE_URL` (default `http://127.0.0.1:5001`) and times out after 120 seconds. Model path, input size and class labels are settings in `config/brain_tumor.php`.
 
-```bash
+Docker builds both halves into one image and starts them together:
+
+```
 docker build -t brain-tumor .
 docker run -p 8080:80 brain-tumor
 ```
 
----
+`docker/start.sh` starts the Flask service, waits for its `/health` endpoint, then serves Laravel on port 8080.
 
-## Usage
+## What it does
 
-1. **Register** an account at `/register`
-2. **Log in** at `/login`
-3. Navigate to **Scan** and upload an MRI image
-4. View the **prediction result** with per-class confidence scores
-5. Access your full **prediction history** from the dashboard
+- Register and log in with Laravel session auth. The interface switches between English and Arabic with the matching RTL layout, and a dark/light toggle is kept in `localStorage`.
+- `/scan` and `/dashboard` accept a JPG or PNG up to 5 MB, store it, send it to the Python service, and save the label, the confidence and the full score vector in `prediction_histories`.
+- The result panel shows the predicted label, its confidence and a bar per class; the same page lists that user's past predictions.
+- The model is `TumorClassifier`, two convolution layers and two linear layers, on 224x224 RGB input normalised with ImageNet mean and standard deviation. The service loads `best_model.pth` as TorchScript, and falls back to loading it as a state dict into `TumorClassifier`.
 
----
+## State
 
-## Project Structure
+Works as a demo, unfinished as a product.
 
-```
-app/
-+-- Application/Prediction/UseCases/     # Application business logic
-+-- Domain/Prediction/Contracts/          # Domain interfaces
-+-- Http/
-|   +-- Controllers/                      # Auth, Dashboard, Locale
-|   +-- Middleware/                       # Locale middleware
-+-- Infrastructure/
-|   +-- Persistence/Prediction/           # Eloquent repositories
-|   +-- Prediction/Python/               # Flask server + PyTorch model
-+-- Models/                               # User, PredictionHistory
-+-- Providers/                            # AppServiceProvider
-resources/
-+-- lang/{en,ar}/                        # Bilingual translations
-+-- views/                               # Blade templates
-routes/web.php                            # All web routes
-config/brain_tumor.php                    # Prediction service config
-```
-
----
-
-## Configuration
-
-Key environment variables in `.env`:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `BRAIN_TUMOR_SERVICE_URL` | `http://127.0.0.1:5001` | Flask service URL |
-| `BRAIN_TUMOR_MODEL_PATH` | `app/.../best_model.pth` | Path to model weights |
-| `BRAIN_TUMOR_IMAGE_SIZE` | `224` | Input image size (px) |
-| `BRAIN_TUMOR_CLASS_LABELS` | `glioma,meningioma,notumor,pituitary` | Classification labels |
-
----
-
-## Roadmap
-
-- [x] User authentication
-- [x] MRI upload and classification
-- [x] Prediction history dashboard
-- [x] Bilingual (EN/AR) support
-- [x] Dark/light theme
-- [x] Docker deployment
-- [ ] Additional model architectures (ResNet, EfficientNet)
-- [ ] Batch upload support
-- [ ] API rate limiting
-- [ ] Patient report PDF export
-- [ ] Integration with DICOM viewers
-
----
-
-## License
-
-This project is open-sourced software licensed under the [MIT license](LICENSE).
-
----
-
-<p align="center">
-  <sub>Built with dedication to advancing medical AI diagnostics.</sub>
-</p>
+- No training script and no dataset in the repo. The weights (`best_model.pth`, about 49 MB) are committed, so the model ships but its training cannot be reproduced from here, and there are no accuracy numbers recorded anywhere in the repo.
+- The Python `requirements.txt` lists flask, numpy and pillow only; torch is installed by hand or by the Dockerfile.
+- The test suite is Laravel's two default example tests.
+- There is no LICENSE file.
+- Loose files sit at the repo root: a `grep` file holding a PowerShell error dump, `tree.txt`, and a `__pycache__` directory.
+- `.env.example` commits an `APP_KEY` value; treat it as public and generate your own.
